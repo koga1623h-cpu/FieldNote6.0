@@ -440,6 +440,17 @@
   .form-body { padding: 20px 24px; }
 
   .field { margin-bottom: 20px; }
+  .renew-btn {
+    flex: 1; text-align: center; padding: 12px 0;
+    font-size: 15px; font-family: 'DM Sans', sans-serif;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 2px; color: var(--text2); cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .renew-btn.active {
+    background: rgba(163,58,45,0.15); border: 1.5px solid #a3352d;
+    color: #8a2c20; font-weight: 500;
+  }
   .field-label {
     font-family: 'DM Sans', sans-serif;
     font-size: 13px;
@@ -915,6 +926,33 @@
       </div>
     </div>
 
+    <!-- 更新計画・備考 -->
+    <div class="field" style="background:rgba(163,58,45,0.09);border:1px solid rgba(163,58,45,0.45);border-radius:4px;padding:14px 12px 12px">
+      <div style="margin-bottom:16px">
+        <div class="field-label" style="color:#8a2c20">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#8a2c20" stroke-width="1.5">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
+          </svg>
+          更新計画
+        </div>
+        <input type="hidden" id="f-renewal" value="">
+        <div style="display:flex;gap:8px">
+          <button type="button" class="renew-btn" data-val="あり" onclick="selectRenewal('あり')">あり</button>
+          <button type="button" class="renew-btn" data-val="なし" onclick="selectRenewal('なし')">なし</button>
+          <button type="button" class="renew-btn" data-val="不明" onclick="selectRenewal('不明')">不明</button>
+        </div>
+      </div>
+      <div>
+        <div class="field-label" style="color:#8a2c20">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#8a2c20" stroke-width="1.5">
+            <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+          </svg>
+          備考
+        </div>
+        <textarea id="f-remarks" placeholder="更新時期・予算感・キーマンなど"></textarea>
+      </div>
+    </div>
+
     <!-- 提案フラグ -->
     <div class="field" style="background:rgba(232,190,45,0.10);border:1px solid rgba(200,160,20,0.45);border-radius:4px;padding:12px">
       <div class="field-label" style="margin-bottom:10px">
@@ -928,9 +966,9 @@
     </div>
 
     <!-- あつめる -->
-    <div class="field" style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:12px">
-      <div class="field-label" style="margin-bottom:10px">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+    <div class="field" style="background:rgba(61,107,82,0.10);border:1px solid rgba(61,107,82,0.45);border-radius:4px;padding:12px">
+      <div class="field-label" style="margin-bottom:10px;color:#2f5340">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#2f5340" stroke-width="1.5">
           <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
         あつめる（情報共有）
@@ -1306,7 +1344,7 @@ const ITEMS = [
   { id: 'bath',     label: '浴室機器',   icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12h16v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6z"/><path d="M4 12V6a2 2 0 0 1 2-2h1v4"/><line x1="8" y1="22" x2="8" y2="24"/><line x1="16" y1="22" x2="16" y2="24"/></svg>` },
   { id: 'tv',       label: 'TV',         icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="7" y1="21" x2="17" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>` },
   { id: 'beds_cut', label: '病床削減',   icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3"/><path d="M2 11v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5"/><rect x="6" y="9" width="12" height="4" rx="1"/><line x1="4" y1="20" x2="20" y2="4" stroke="currentColor" stroke-width="1.5"/></svg>` },
-  { id: 'other',    label: 'その他',     icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>` },
+  { id: 'other',    label: '他社情報',     icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>` },
 ];
 
 const FLAGS = [
@@ -2008,6 +2046,14 @@ function scheduleDraftSave() {
   clearTimeout(draftTimer);
   draftTimer = setTimeout(saveDraft, 400);
 }
+function setRenewal(val) {
+  val = val || '';
+  document.getElementById('f-renewal').value = val;
+  document.querySelectorAll('.renew-btn').forEach(b => b.classList.toggle('active', b.dataset.val === val));
+}
+function selectRenewal(val) {
+  setRenewal(document.getElementById('f-renewal').value === val ? '' : val);
+}
 function saveDraft() {
   if (editingVisitId || !currentForm) return;
   const draft = {
@@ -2018,11 +2064,13 @@ function saveDraft() {
     mainWork: document.getElementById('f-main-work').value,
     memo: document.getElementById('f-memo').value,
     flagMemo: document.getElementById('f-flag-memo').value,
+    renewalPlan: document.getElementById('f-renewal').value,
+    remarks: document.getElementById('f-remarks').value,
     hypothesis: document.getElementById('f-hypothesis').value,
     items: currentForm.items,
     flags: currentForm.flags,
   };
-  const hasContent = draft.facility || draft.contact || draft.memo || draft.flagMemo ||
+  const hasContent = draft.facility || draft.contact || draft.memo || draft.flagMemo || draft.remarks || draft.renewalPlan ||
     Object.values(draft.items).some(s => s.checked || s.note) ||
     Object.values(draft.flags).some(v => v);
   if (hasContent) localStorage.setItem('visitDraft', JSON.stringify(draft));
@@ -2050,6 +2098,8 @@ function restoreDraft() {
     document.getElementById('f-main-work').value = d.mainWork || '';
     document.getElementById('f-memo').value = d.memo || '';
     document.getElementById('f-flag-memo').value = d.flagMemo || '';
+    setRenewal(d.renewalPlan || '');
+    document.getElementById('f-remarks').value = d.remarks || '';
     document.getElementById('f-hypothesis').value = d.hypothesis || '';
     setMemoVisible(!!(d.memo || '').trim());
     if (d.items) { ITEMS.forEach(i => { if (d.items[i.id]) currentForm.items[i.id] = d.items[i.id]; }); }
@@ -2080,6 +2130,8 @@ function openNewVisit() {
   document.getElementById('contact-suggest').style.display = 'none';
   document.getElementById('f-memo').value = '';
   document.getElementById('f-flag-memo').value = '';
+  setRenewal('');
+  document.getElementById('f-remarks').value = '';
   document.getElementById('f-hypothesis').value = '';
   document.getElementById('prev-visit').style.display = 'none';
   document.querySelector('#screen-form .form-title').textContent = '訪問記録';
@@ -2114,6 +2166,8 @@ function openEditVisit(id) {
   document.getElementById('contact-suggest').style.display = 'none';
   document.getElementById('f-memo').value = v.memo || '';
   document.getElementById('f-flag-memo').value = v.flagMemo || '';
+  setRenewal(v.renewalPlan || '');
+  document.getElementById('f-remarks').value = v.remarks || '';
   document.getElementById('f-hypothesis').value = v.hypothesis || '';
   setMemoVisible(!!(v.memo || '').trim());
   document.querySelector('#screen-form .form-title').textContent = '訪問記録を編集';
@@ -2364,6 +2418,8 @@ function saveVisit() {
     mainWork: document.getElementById('f-main-work').value,
     memo: document.getElementById('f-memo').value.trim(),
     flagMemo: document.getElementById('f-flag-memo').value.trim(),
+    renewalPlan: document.getElementById('f-renewal').value,
+    remarks: document.getElementById('f-remarks').value.trim(),
     hypothesis: document.getElementById('f-hypothesis').value.trim(),
     hypothesisResult: editingVisitId ? (visits.find(v => v.id === editingVisitId)?.hypothesisResult ?? null) : null,
     items: JSON.parse(JSON.stringify(currentForm.items)),
@@ -2517,6 +2573,8 @@ function saveAndExport() {
     mainWork: document.getElementById('f-main-work').value,
     memo: document.getElementById('f-memo').value.trim(),
     flagMemo: document.getElementById('f-flag-memo').value.trim(),
+    renewalPlan: document.getElementById('f-renewal').value,
+    remarks: document.getElementById('f-remarks').value.trim(),
     hypothesis: document.getElementById('f-hypothesis').value.trim(),
     hypothesisResult: editingVisitId ? (visits.find(v => v.id === editingVisitId)?.hypothesisResult ?? null) : null,
     items: JSON.parse(JSON.stringify(currentForm.items)),
@@ -2548,6 +2606,8 @@ function exportVisit() {
   const reporter = document.getElementById('f-reporter').value.trim();
   const contact = document.getElementById('f-contact').value.trim();
   const mainWork = document.getElementById('f-main-work').value || '—';
+  const renewalPlan = document.getElementById('f-renewal').value;
+  const remarks = document.getElementById('f-remarks').value.trim();
   const memo = document.getElementById('f-memo').value.trim();
 
   const checkedLines = ITEMS
@@ -2567,6 +2627,8 @@ function exportVisit() {
     reporter ? `■ 訪問者：${reporter}` : '',
     contact ? `■ 担当：${contact}` : '',
     `■ 作業：${mainWork}`,
+    renewalPlan ? `■ 更新計画：${renewalPlan}` : '',
+    remarks ? `■ 備考\n${remarks}` : '',
     ``,
     checkedLines ? `■ 確認項目\n${checkedLines}` : '',
     memo ? `\n■ メモ\n${memo}` : '',
@@ -2624,6 +2686,7 @@ function openDetail(id) {
         ${v.pref ? v.pref + '<br>' : ''}${dateLabel}
         ${v.contact ? '<br>' + v.contact : ''}
         ${v.mainWork ? '<br>' + v.mainWork : ''}
+        ${v.renewalPlan ? '<br>更新計画：' + v.renewalPlan : ''}
       </div>
     </div>
 
@@ -2637,6 +2700,11 @@ function openDetail(id) {
     ${v.memo ? `<div class="detail-block">
       <div class="detail-block-label">メモ</div>
       <div class="detail-memo-text">${v.memo}</div>
+    </div>` : ''}
+
+    ${v.remarks ? `<div class="detail-block">
+      <div class="detail-block-label">備考</div>
+      <div class="detail-memo-text">${v.remarks}</div>
     </div>` : ''}
 
     <div style="padding:16px 24px;border-bottom:1px solid var(--border)">
@@ -2742,6 +2810,8 @@ function exportAllText() {
       `━━━━━━━━━━━━━━━━━━━━`,
       v.contact ? `担当：${v.contact}` : '',
       `作業：${v.mainWork || '—'}`,
+      v.renewalPlan ? `更新計画：${v.renewalPlan}` : '',
+      v.remarks ? `備考：${v.remarks}` : '',
       checkedLines ? `\n[確認項目]\n${checkedLines}` : '',
       v.memo ? `\n[メモ]\n${v.memo}` : '',
     ].filter(l => l !== '').join('\n');
@@ -2793,7 +2863,7 @@ function exportExcel(rows, filename) {
 
   // ヘッダー：固定列 + 各ITEMSごとに○列・メモ列 + 末尾メモ
   const headers = [
-    '日付', '施設', '担当者', '訪問理由', 'つなぐ', '共有メモ',
+    '日付', '施設', '担当者', '訪問理由', '更新計画', '備考', 'つなぐ', '共有メモ',
     ...ITEMS.flatMap(i => [i.label, `${i.label}_メモ`]),
     'メモ'
   ];
@@ -2813,7 +2883,7 @@ function exportExcel(rows, filename) {
       return [state?.checked ? '○' : '', state?.note || ''];
     });
     return {
-      row: [dateStr, v.facility || '', v.contact || '', v.mainWork || '', flagLabels, v.flagMemo || '', ...itemCols, v.memo || ''],
+      row: [dateStr, v.facility || '', v.contact || '', v.mainWork || '', v.renewalPlan || '', v.remarks || '', flagLabels, v.flagMemo || '', ...itemCols, v.memo || ''],
       _hasFlag: flagLabels !== '',
     };
   });
@@ -2856,7 +2926,7 @@ function exportExcel(rows, filename) {
   };
 
   // ○列のインデックス（固定6列の後、2列ずつのうち偶数番目）
-  const fixedColsBefore = 6; // 日付,施設,担当者,訪問理由,つなぐ,共有メモ
+  const fixedColsBefore = 8; // 日付,施設,担当者,訪問理由,更新計画,備考,つなぐ,共有メモ
   const checkColIndexes = new Set();
   ITEMS.forEach((_, idx) => {
     checkColIndexes.add(fixedColsBefore + idx * 2);
@@ -2889,6 +2959,8 @@ function exportExcel(rows, filename) {
     { wch: 22 }, // 施設
     { wch: 12 }, // 担当者
     { wch: 16 }, // 訪問理由
+    { wch: 10 }, // 更新計画
+    { wch: 28 }, // 備考
     { wch: 18 }, // つなぐ
     { wch: 28 }, // 共有メモ
   ];
@@ -3324,6 +3396,8 @@ function exportDailyEmail() {
       v.reporter ? `訪問：${v.reporter}` : '',
       v.contact ? `先方：${v.contact}` : '',
       `作業：${v.mainWork || '—'}`,
+      v.renewalPlan ? `更新計画：${v.renewalPlan}` : '',
+      v.remarks ? `備考：${v.remarks}` : '',
       (activeFlags || v.flagMemo) ? `\n★ PBへのお願い${activeFlags ? '【' + activeFlags + '】' : ''}${v.flagMemo ? '\n' + v.flagMemo : ''}` : '',
       checkedLines ? `\n▼ 施設情報\n${checkedLines}` : '',
       v.memo ? `\n▼ メモ\n${v.memo}` : '',
@@ -3362,6 +3436,8 @@ function exportFromDetail(id) {
     v.reporter ? `訪問：${v.reporter}` : '',
     v.contact ? `先方：${v.contact}` : '',
     `作業：${v.mainWork || '—'}`,
+      v.renewalPlan ? `更新計画：${v.renewalPlan}` : '',
+      v.remarks ? `備考：${v.remarks}` : '',
     (activeFlags || v.flagMemo) ? `\n★ PBへのお願い${activeFlags ? '【' + activeFlags + '】' : ''}${v.flagMemo ? '\n' + v.flagMemo : ''}` : '',
     checkedLines ? `\n▼ 施設情報\n${checkedLines}` : '',
     v.memo ? `\n▼ メモ\n${v.memo}` : '',
