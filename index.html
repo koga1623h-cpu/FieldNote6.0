@@ -2627,7 +2627,7 @@ function exportVisit() {
     reporter ? `■ 訪問者：${reporter}` : '',
     contact ? `■ 担当：${contact}` : '',
     `■ 作業：${mainWork}`,
-    renewalPlan ? `■ 更新計画：${renewalPlan}` : '',
+    renewalPlan ? `● 更新計画：${renewalPlan}` : '',
     remarks ? `■ 備考\n${remarks}` : '',
     ``,
     checkedLines ? `■ 確認項目\n${checkedLines}` : '',
@@ -2667,6 +2667,14 @@ function openDetail(id) {
     </div>
   ` : '';
 
+  const renewalHtml = (v.renewalPlan || v.remarks) ? `
+    <div class="detail-block" style="background:rgba(163,58,45,0.05)">
+      <div class="detail-block-label" style="color:#8a2c20">更新計画</div>
+      ${v.renewalPlan ? `<span style="display:inline-block;background:#a3352d;color:white;font-size:13px;padding:5px 14px;border-radius:2px;font-weight:500">${v.renewalPlan}</span>` : ''}
+      ${v.remarks ? `<div style="font-size:11px;color:var(--text3);margin-top:${v.renewalPlan ? '12px' : '0'};margin-bottom:4px">備考</div><div style="font-size:14px;color:var(--text);line-height:1.6">${v.remarks}</div>` : ''}
+    </div>
+  ` : '';
+
   // 日付を統一フォーマット
   const dKey = getDateKey(v);
   let dateLabel = v.datetime || '';
@@ -2686,11 +2694,11 @@ function openDetail(id) {
         ${v.pref ? v.pref + '<br>' : ''}${dateLabel}
         ${v.contact ? '<br>' + v.contact : ''}
         ${v.mainWork ? '<br>' + v.mainWork : ''}
-        ${v.renewalPlan ? '<br>更新計画：' + v.renewalPlan : ''}
       </div>
     </div>
 
     ${flagsHtml}
+    ${renewalHtml}
 
     <div class="detail-block">
       <div class="detail-block-label">確認項目</div>
@@ -2702,10 +2710,6 @@ function openDetail(id) {
       <div class="detail-memo-text">${v.memo}</div>
     </div>` : ''}
 
-    ${v.remarks ? `<div class="detail-block">
-      <div class="detail-block-label">備考</div>
-      <div class="detail-memo-text">${v.remarks}</div>
-    </div>` : ''}
 
     <div style="padding:16px 24px;border-bottom:1px solid var(--border)">
       <div style="font-size:10px;font-family:DM Mono,monospace;letter-spacing:0.1em;color:var(--text3);text-transform:uppercase;margin-bottom:12px">ステータス追跡</div>
@@ -2810,7 +2814,7 @@ function exportAllText() {
       `━━━━━━━━━━━━━━━━━━━━`,
       v.contact ? `担当：${v.contact}` : '',
       `作業：${v.mainWork || '—'}`,
-      v.renewalPlan ? `更新計画：${v.renewalPlan}` : '',
+      v.renewalPlan ? `● 更新計画：${v.renewalPlan}` : '',
       v.remarks ? `備考：${v.remarks}` : '',
       checkedLines ? `\n[確認項目]\n${checkedLines}` : '',
       v.memo ? `\n[メモ]\n${v.memo}` : '',
@@ -2998,6 +3002,7 @@ function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
   const visitCountByMonth = {};
   const itemCountByMonth = {};   // {ym: {itemId: count}}
   const flagCountByMonth = {};   // {ym: {flagId: count}}
+  const renewCountByMonth = {};  // {ym: {あり/なし/不明/未選択: count}}
 
   months.forEach(ym => {
     visitCountByMonth[ym] = 0;
@@ -3005,6 +3010,7 @@ function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
     flagCountByMonth[ym] = {};
     ITEMS.forEach(i => itemCountByMonth[ym][i.id] = 0);
     FLAGS.forEach(f => flagCountByMonth[ym][f.id] = 0);
+    renewCountByMonth[ym] = { 'あり': 0, 'なし': 0, '不明': 0, '未選択': 0 };
   });
 
   rows.forEach(v => {
@@ -3017,6 +3023,8 @@ function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
     FLAGS.forEach(f => {
       if (v.flags?.[f.id]) flagCountByMonth[ym][f.id]++;
     });
+    const rp = ['あり', 'なし', '不明'].includes(v.renewalPlan) ? v.renewalPlan : '未選択';
+    renewCountByMonth[ym][rp]++;
   });
 
   // 月ラベル整形（"2025-11" → "2025/11"）
@@ -3056,6 +3064,16 @@ function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
     const counts = months.map(ym => flagCountByMonth[ym][f.id]);
     const total = counts.reduce((a, b) => a + b, 0);
     aoa.push([f.label, ...counts, total]);
+  });
+  aoa.push([]);
+
+  // セクション4：更新計画
+  aoa.push(['【月別 更新計画(件数)】']);
+  aoa.push(['', ...monthLabels, '合計']);
+  ['あり', 'なし', '不明', '未選択'].forEach(k => {
+    const counts = months.map(ym => renewCountByMonth[ym][k]);
+    const total = counts.reduce((a, b) => a + b, 0);
+    aoa.push([k, ...counts, total]);
   });
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -3396,7 +3414,7 @@ function exportDailyEmail() {
       v.reporter ? `訪問：${v.reporter}` : '',
       v.contact ? `先方：${v.contact}` : '',
       `作業：${v.mainWork || '—'}`,
-      v.renewalPlan ? `更新計画：${v.renewalPlan}` : '',
+      v.renewalPlan ? `● 更新計画：${v.renewalPlan}` : '',
       v.remarks ? `備考：${v.remarks}` : '',
       (activeFlags || v.flagMemo) ? `\n★ PBへのお願い${activeFlags ? '【' + activeFlags + '】' : ''}${v.flagMemo ? '\n' + v.flagMemo : ''}` : '',
       checkedLines ? `\n▼ 施設情報\n${checkedLines}` : '',
@@ -3436,7 +3454,7 @@ function exportFromDetail(id) {
     v.reporter ? `訪問：${v.reporter}` : '',
     v.contact ? `先方：${v.contact}` : '',
     `作業：${v.mainWork || '—'}`,
-      v.renewalPlan ? `更新計画：${v.renewalPlan}` : '',
+      v.renewalPlan ? `● 更新計画：${v.renewalPlan}` : '',
       v.remarks ? `備考：${v.remarks}` : '',
     (activeFlags || v.flagMemo) ? `\n★ PBへのお願い${activeFlags ? '【' + activeFlags + '】' : ''}${v.flagMemo ? '\n' + v.flagMemo : ''}` : '',
     checkedLines ? `\n▼ 施設情報\n${checkedLines}` : '',
