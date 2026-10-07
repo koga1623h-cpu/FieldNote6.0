@@ -2984,11 +2984,87 @@ function exportExcel(rows, filename) {
   // 集計シートを先に追加
   const summaryWs = buildSummarySheet(rows, headerStyle, cellStyle, borderAll);
   if (summaryWs) {
-    XLSX.utils.book_append_sheet(wb, summaryWs, '集計');
+    XLSX.utils.book_append_sheet(wb, summaryWs, '概要');
   }
 
-  XLSX.utils.book_append_sheet(wb, ws, '訪問記録');
+  const [collectWs, facWs] = buildCollectSheets(rows, headerStyle, borderAll);
+  XLSX.utils.book_append_sheet(wb, collectWs, '項目順');
+  XLSX.utils.book_append_sheet(wb, facWs, '施設別');
+
   XLSX.writeFile(wb, filename);
+}
+
+// あつめる情報（項目ごとの縦一覧）と施設別（施設×項目の日付マップ）
+function buildCollectSheets(rows, headerStyle, borderAll) {
+  const sorted = rows.slice().sort((a, b) => (getDateKey(a) || '').localeCompare(getDateKey(b) || ''));
+  const fmt = k => k ? k.replace(/-/g, '/') : '';
+
+  // ① あつめる情報
+  const list = [['項目', '日付', '施設', '記録者', '内容']];
+  const band = [];
+  sorted.forEach(v => {
+    if (!v.renewalPlan && !v.remarks) return;
+    const txt = [v.renewalPlan, v.remarks].filter(Boolean).join('／');
+    list.push(['更新計画', fmt(getDateKey(v)), v.facility || '', v.reporter || '', txt]);
+    band.push(false);
+  });
+  ITEMS.forEach((item, idx) => {
+    sorted.forEach(v => {
+      const s = v.items?.[item.id];
+      if (!s?.checked) return;
+      list.push([item.label, fmt(getDateKey(v)), v.facility || '', v.reporter || '', s.note || '']);
+      band.push(idx % 2 === 0);
+    });
+  });
+  const ws1 = XLSX.utils.aoa_to_sheet(list);
+  const bandFill = { fgColor: { rgb: 'E8F0EB' } };
+  for (let R = 0; R < list.length; R++) {
+    for (let C = 0; C < 5; C++) {
+      const addr = XLSX.utils.encode_cell({ r: R, c: C });
+      if (!ws1[addr]) ws1[addr] = { t: 's', v: '' };
+      if (R === 0) { ws1[addr].s = headerStyle; continue; }
+      const st = { alignment: { vertical: 'top', wrapText: true }, border: borderAll };
+      if (band[R - 1]) st.fill = bandFill;
+      if (C === 0) st.font = { bold: true };
+      ws1[addr].s = st;
+    }
+  }
+  ws1['!cols'] = [{ wch: 14 }, { wch: 12 }, { wch: 18 }, { wch: 10 }, { wch: 60 }];
+  if (list.length > 1) ws1['!autofilter'] = { ref: ws1['!ref'] };
+
+  // ② 施設別（最新の日付だけ）
+  const fac = {}, renew = {};
+  sorted.forEach(v => {
+    const name = v.facility || '（施設名未入力）';
+    if (!fac[name]) fac[name] = {};
+    if (v.renewalPlan) renew[name] = v.renewalPlan;
+    ITEMS.forEach(i => { if (v.items?.[i.id]?.checked) fac[name][i.id] = getDateKey(v); });
+  });
+  const names = Object.keys(fac).sort((a, b) =>
+    Object.keys(fac[b]).length - Object.keys(fac[a]).length || a.localeCompare(b, 'ja'));
+  const md = k => { const p = (k || '').split('-'); return p.length === 3 ? `${+p[1]}/${+p[2]}` : '済'; };
+  const grid = [['施設', '更新計画', '情報数', ...ITEMS.map(i => i.label)]];
+  names.forEach(n => grid.push([n, renew[n] || '', Object.keys(fac[n]).length, ...ITEMS.map(i => fac[n][i.id] !== undefined ? md(fac[n][i.id]) : '')]));
+  const ws2 = XLSX.utils.aoa_to_sheet(grid);
+  for (let R = 0; R < grid.length; R++) {
+    for (let C = 0; C < grid[0].length; C++) {
+      const addr = XLSX.utils.encode_cell({ r: R, c: C });
+      if (!ws2[addr]) ws2[addr] = { t: 's', v: '' };
+      if (R === 0) { ws2[addr].s = headerStyle; continue; }
+      const center = { horizontal: 'center', vertical: 'center' };
+      if (C === 0) ws2[addr].s = { font: { bold: true }, alignment: { vertical: 'center', wrapText: true }, border: borderAll };
+      else if (C === 1) ws2[addr].s = grid[R][C] === 'あり'
+        ? { font: { bold: true, color: { rgb: '8A2C20' } }, fill: { fgColor: { rgb: 'F5D5D0' } }, alignment: center, border: borderAll }
+        : { alignment: center, border: borderAll };
+      else if (C === 2) ws2[addr].s = { alignment: center, border: borderAll };
+      else if (grid[R][C]) ws2[addr].s = { font: { bold: true, color: { rgb: '2F5340' } }, fill: { fgColor: { rgb: 'CFE3D6' } }, alignment: center, border: borderAll };
+      else ws2[addr].s = { fill: { fgColor: { rgb: 'F3F3F0' } }, alignment: center, border: borderAll };
+    }
+  }
+  ws2['!cols'] = [{ wch: 18 }, { wch: 8 }, { wch: 7 }, ...ITEMS.map(() => ({ wch: 7 }))];
+  ws2['!rows'] = [{ hpt: 42 }];
+
+  return [ws1, ws2];
 }
 
 function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
