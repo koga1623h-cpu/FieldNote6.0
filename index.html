@@ -1348,14 +1348,23 @@ const ITEMS = [
 ];
 
 const FLAGS = [
-  { id: 'propose',  label: '要提案' },
-  { id: 'estimate', label: '見積依頼' },
-  { id: 'replace',  label: '更新検討' },
-  { id: 'watch',    label: '要観察' },
+  { id: 'action', label: '要対応' },
+  { id: 'share',  label: '情報共有' },
 ];
+// 旧フラグ（要提案・見積依頼・更新検討・要観察）は「要対応」に引き継ぐ
+const OLD_FLAG_IDS = ['propose', 'estimate', 'replace', 'watch'];
+function migrateFlags(v) {
+  if (!v || !v.flags) return v;
+  if (OLD_FLAG_IDS.some(k => v.flags[k])) v.flags.action = true;
+  OLD_FLAG_IDS.forEach(k => delete v.flags[k]);
+  return v;
+}
+function isActionVisit(v) { return !!v?.flags?.action; }
 
 let visits = JSON.parse(localStorage.getItem('visits') || '[]');
 let importedVisits = JSON.parse(localStorage.getItem('importedVisits') || '[]');
+visits.forEach(migrateFlags);
+importedVisits.forEach(migrateFlags);
 let summaryScope = 'mine';
 function scopedVisits() { return summaryScope === 'all' ? visits.concat(importedVisits) : visits; }
 let facilities = JSON.parse(localStorage.getItem('facilities') || '[]');
@@ -2103,7 +2112,7 @@ function restoreDraft() {
     document.getElementById('f-hypothesis').value = d.hypothesis || '';
     setMemoVisible(!!(d.memo || '').trim());
     if (d.items) { ITEMS.forEach(i => { if (d.items[i.id]) currentForm.items[i.id] = d.items[i.id]; }); }
-    if (d.flags) { FLAGS.forEach(f => { if (d.flags[f.id] !== undefined) currentForm.flags[f.id] = d.flags[f.id]; }); }
+    if (d.flags) { migrateFlags(d); FLAGS.forEach(f => { if (d.flags[f.id] !== undefined) currentForm.flags[f.id] = d.flags[f.id]; }); }
     renderItems();
     renderFlags();
     document.getElementById('draft-bar').style.display = 'flex';
@@ -2221,7 +2230,10 @@ function renderFlags() {
 }
 
 function toggleFlag(id) {
-  currentForm.flags[id] = !currentForm.flags[id];
+  const next = !currentForm.flags[id];
+  // 要対応と情報共有はどちらか一方だけ
+  FLAGS.forEach(f => { currentForm.flags[f.id] = false; });
+  currentForm.flags[id] = next;
   renderFlags();
   scheduleDraftSave();
 }
@@ -2634,7 +2646,8 @@ function exportVisit() {
     memo ? `\n■ メモ\n${memo}` : '',
   ].filter(l => l !== '').join('\n');
 
-  const subject = encodeURIComponent(`【訪問報告】${facility} ${dateStr}`);
+  const subjectPrefix = currentForm?.flags?.action ? '【要対応】' : '【情報共有】';
+  const subject = encodeURIComponent(`${subjectPrefix}訪問報告 ${facility} ${dateStr}`);
   const bodyEncoded = encodeURIComponent(body);
   window.location.href = `mailto:${getPbEmailTo()}?subject=${subject}&body=${bodyEncoded}`;
 }
@@ -3367,6 +3380,7 @@ function importJSONFiles(files) {
           if (!v || !v.id) return;
           if (ownIds.has(v.id) || impIds.has(v.id)) { dup++; return; }
           v.imported = true;
+          migrateFlags(v);
           importedVisits.push(v);
           impIds.add(v.id);
           added++;
@@ -3484,8 +3498,8 @@ function exportDailyEmail() {
   const dateLabel = `${parseInt(mm)}/${parseInt(dd)}`;
 
   // 優先度サマリーを生成
-  const actionVisits = dailyVisits.filter(v => FLAGS.some(f => v.flags?.[f.id]));
-  const infoVisits   = dailyVisits.filter(v => !FLAGS.some(f => v.flags?.[f.id]));
+  const actionVisits = dailyVisits.filter(isActionVisit);
+  const infoVisits   = dailyVisits.filter(v => !isActionVisit(v));
 
   let summaryBlock = '【本日のサマリー】\n';
   summaryBlock += `訪問 ${dailyVisits.length}施設`;
@@ -3505,7 +3519,7 @@ function exportDailyEmail() {
   }
 
   // 件名にフラグ状況を反映
-  const subjectPrefix = actionVisits.length > 0 ? '【要対応あり】' : '【情報共有】';
+  const subjectPrefix = actionVisits.length > 0 ? '【要対応】' : '【情報共有】';
   const subject = encodeURIComponent(`${subjectPrefix}訪問報告まとめ ${dateLabel}（${dailyVisits.length}施設）`);
 
   // 各施設の詳細ブロック
@@ -3517,7 +3531,7 @@ function exportDailyEmail() {
         return note ? `・${i.label}：${note}` : `・${i.label}`;
       }).join('\n');
     const activeFlags = FLAGS.filter(f => v.flags?.[f.id]).map(f => f.label).join('・');
-    const hasAction = FLAGS.some(f => v.flags?.[f.id]);
+    const hasAction = isActionVisit(v);
     const dateOnly = (v.datetime || '').split(' ')[0];
     return [
       `━━━━━━━━━━━━━━━━━━━━`,
@@ -3575,7 +3589,8 @@ function exportFromDetail(id) {
     `以上、ご確認お願いします。`,
     reporterName ? reporterName : '',
   ].filter(l => l !== '').join('\n');
-  const subject = encodeURIComponent(`【訪問報告】${v.facility} ${dateOnly}`);
+  const subjectPrefix = isActionVisit(v) ? '【要対応】' : '【情報共有】';
+  const subject = encodeURIComponent(`${subjectPrefix}訪問報告 ${v.facility} ${dateOnly}`);
   window.location.href = `mailto:${getPbEmailTo()}?subject=${subject}&body=${encodeURIComponent(body)}`;
   v.exported = true;
   localStorage.setItem('visits', JSON.stringify(visits));
