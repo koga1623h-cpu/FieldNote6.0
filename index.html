@@ -620,6 +620,33 @@
     margin-bottom: 12px;
   }
   .popup-actions { display: flex; gap: 8px; }
+
+  /* ── あつめる項目の入力ポップアップ（大きめ） ── */
+  #note-popup .popup {
+    padding: 24px 20px 28px;
+    max-height: 90vh;
+  }
+  #note-popup .popup-title {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--text);
+    text-transform: none;
+    margin-bottom: 14px;
+  }
+  #note-popup textarea {
+    height: 40vh;
+    min-height: 200px;
+    font-size: 17px;
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  #note-popup .btn-cancel,
+  #note-popup .btn-save {
+    padding: 16px;
+    font-size: 16px;
+  }
   .btn-cancel {
     flex: 1;
     background: none;
