@@ -2797,6 +2797,10 @@ function openDetail(id) {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:16px;height:16px"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
         メールでエクスポート
       </button>
+      <button class="btn-export" style="width:100%;justify-content:center;padding:16px" onclick="openForms('${v.id}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:16px;height:16px"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+        Formsに転記${v.formsSent ? '（転記済み）' : ''}
+      </button>
       <button class="btn-export" style="width:100%;justify-content:center;padding:14px;border-color:var(--border);color:var(--danger);font-size:13px;margin-top:8px" onclick="deleteVisit('${v.id}')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:14px;height:14px"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
         この記録を削除
@@ -3620,6 +3624,67 @@ function exportFromDetail(id) {
   const subject = encodeURIComponent(`${subjectPrefix}訪問報告 ${v.facility} ${dateOnly}`);
   window.location.href = `mailto:${getPbEmailTo()}?subject=${subject}&body=${encodeURIComponent(body)}`;
   v.exported = true;
+  localStorage.setItem('visits', JSON.stringify(visits));
+}
+
+
+// ── Microsoft Forms 転記 ──
+const FORMS_BASE = 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=-yfS_WpK_UyUtTeT4F1AIXTxSZIx15ZGlYbHE1CFQsVUQ0Q3RTRMWjFWOUI1OUdZRkhLWVRVNkhUUy4u';
+const FORMS_Q = {
+  date:        'r73f01fb137ab4f06ae2e5a0bb37ad11a', // 1 訪問日
+  pref:        'r7198b85ff2d74f85863230314824c847', // 2 県（選択）
+  facility:    'rff4b5f45f081419b8898c71ead11e483', // 3 施設名
+  reporter:    'r3f382f81a7614d6988648163eaa7c511', // 4 PT訪問者
+  contact:     'r4d694baa023c4b12bab64dd47e6ea70e', // 5 客先担当者
+  mainWork:    'rabdf52772acb4a399654853ccb8ca1c2', // 6 訪問理由
+  renewalPlan: 'r28e2126daba240a792b5e2d67c751736', // 7 更新計画（選択）
+  remarks:     'r3b5c4c3161a842218fdd2989c1017f7f', // 8 更新計画の備考
+  flag:        'r5037112a5d8d49ce879b49f29e6e29b7', // 9 つなぐ（選択）
+  flagMemo:    'r025bf8f08bca4f25a3a38fa95e9ae5f4', // 10 つなぐの備考
+  items:       'r56bb34731ab44de1bf4adda7d9570fba', // 11 あつめる：確認した項目（複数）
+  itemNotes: {                                       // 12〜20 各項目の内容
+    bed:      'r650650fc11d740218478107eb01b1316',
+    round:    'rd117361a42f34378b5906c2a69ff89ce',
+    survey:   'rb93bb869ba864aaaafe28fb9bf1bbcaf',
+    mattress: 'rfe3e7a65214443d89d5f3bed49aade4e',
+    other:    'r43dd6525bcef4e6ebb9376415ed367fd',
+    comm:     'r1ade9db3f95b4044bbe53408d7d7c791',
+    bath:     'r9d98104150814c84ad661d80cffab5a2',
+    tv:       'r5feac3d59a404b56a2152edfda41c4d9',
+    beds_cut: 'r669a826401614b6d884b716e47fb5f58',
+  },
+  memo:        'r3aab042debf14a36adaed8219fdd5c3e', // 21 メモ
+};
+
+function buildFormsUrl(v) {
+  const parts = [];
+  const text = (key, val) => { if (val) parts.push(key + '=' + encodeURIComponent(val)); };
+  const choice = (key, val) => { if (val) parts.push(key + '=' + encodeURIComponent(JSON.stringify(val))); };
+  const dk = getDateKey(v);
+  text(FORMS_Q.date, dk ? dk.replace(/-/g, '/') : '');
+  choice(FORMS_Q.pref, v.pref);
+  text(FORMS_Q.facility, v.facility);
+  text(FORMS_Q.reporter, v.reporter);
+  text(FORMS_Q.contact, v.contact);
+  text(FORMS_Q.mainWork, v.mainWork);
+  choice(FORMS_Q.renewalPlan, v.renewalPlan);
+  text(FORMS_Q.remarks, v.remarks);
+  choice(FORMS_Q.flag, v.flags?.action ? '要対応' : v.flags?.share ? '情報共有' : '');
+  text(FORMS_Q.flagMemo, v.flagMemo);
+  const checked = ITEMS.filter(i => v.items?.[i.id]?.checked).map(i => i.label);
+  if (checked.length) parts.push(FORMS_Q.items + '=' + encodeURIComponent(JSON.stringify(JSON.stringify(checked))));
+  ITEMS.forEach(i => { const q = FORMS_Q.itemNotes[i.id]; if (q) text(q, v.items?.[i.id]?.note); });
+  text(FORMS_Q.memo, v.memo);
+  return FORMS_BASE + (parts.length ? '&' + parts.join('&') : '');
+}
+
+function openForms(id) {
+  const v = visits.find(v => v.id === id);
+  if (!v) return;
+  const url = buildFormsUrl(v);
+  if (url.length > 8000) showToast('文字数が多いため、一部が入らない場合があります');
+  window.open(url, '_blank');
+  v.formsSent = true;
   localStorage.setItem('visits', JSON.stringify(visits));
 }
 
