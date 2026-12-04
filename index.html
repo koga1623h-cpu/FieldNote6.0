@@ -174,6 +174,8 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  .flag-chip.req { width: 100%; justify-content: center; padding: 14px 16px; font-size: 15px; }
+  .flag-chip.req.active { background: #a3352d; border-color: #a3352d; }
   .flag-chip {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -801,11 +803,11 @@
 <div class="header-nav">
   <button class="nav-tab active" id="tab-list" onclick="showScreen('screen-list')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:12px;height:12px"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-    あつめる
+    記録
   </button>
   <button class="nav-tab" id="tab-export" onclick="showScreen('screen-export')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:12px;height:12px"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
-    つなぐ
+    まとめ送信
   </button>
   <button class="nav-tab" id="tab-summary" onclick="showScreen('screen-summary')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:12px;height:12px"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
@@ -980,28 +982,31 @@
       </div>
     </div>
 
-    <!-- 提案フラグ -->
-    <div class="field" style="background:rgba(232,190,45,0.10);border:1px solid rgba(200,160,20,0.45);border-radius:4px;padding:12px">
-      <div class="field-label" style="margin-bottom:10px">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#8a6d0b" stroke-width="1.5">
-          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>
-        </svg>
-        つなぐ（PBへのお願い）
-      </div>
-      <div class="flag-list" id="flag-list"></div>
-      <textarea id="f-flag-memo" placeholder="備考" style="margin-top:10px"></textarea>
-    </div>
-
     <!-- あつめる -->
     <div class="field" style="background:rgba(61,107,82,0.10);border:1px solid rgba(61,107,82,0.45);border-radius:4px;padding:12px">
       <div class="field-label" style="margin-bottom:10px;color:#2f5340">
         <svg viewBox="0 0 24 24" fill="none" stroke="#2f5340" stroke-width="1.5">
           <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        あつめる（情報共有）
+        情報共有
         <span class="field-guide">↓ タップして詳細を入力</span>
       </div>
       <div class="items-list" id="items-list"></div>
+    </div>
+
+    <!-- PBへのお願い（要対応のときだけ押す） -->
+    <div class="field" style="background:rgba(232,190,45,0.10);border:1px solid rgba(200,160,20,0.45);border-radius:4px;padding:12px">
+      <div class="field-label" style="margin-bottom:10px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#8a6d0b" stroke-width="1.5">
+          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>
+        </svg>
+        PBへのお願い
+      </div>
+      <div class="flag-list" id="flag-list"></div>
+      <div id="flag-memo-wrap" style="display:none;margin-top:10px">
+        <div style="font-size:12px;color:var(--text2);margin-bottom:6px">お願いしたいこと（空なら情報共有のメモを送ります）</div>
+        <textarea id="f-flag-memo" placeholder="例：新規購入の見積をお願いします" style="margin-top:0"></textarea>
+      </div>
     </div>
 
     <!-- メモ -->
@@ -1021,7 +1026,10 @@
     </div>
   </div>
 
-  <div class="action-bar">
+  <div class="action-bar" style="flex-wrap:wrap;padding-top:10px">
+    <div id="send-kind-bar" style="flex-basis:100%;font-size:13px;color:var(--text2);margin-bottom:2px">
+      このメールは <b id="send-kind" style="font-weight:500">【情報共有】</b> で送ります
+    </div>
     <button class="btn-save-visit" onclick="saveVisit()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <polyline points="20 6 9 17 4 12"/>
@@ -1199,7 +1207,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:14px;height:14px"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
         目標設定（6ヶ月）
       </div>
-      <div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.6">月間のつなぎ件数の目標を設定します。</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.6">月間の要対応件数の目標を設定します。</div>
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:2px;padding:16px">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
           <label style="font-size:13px;color:var(--text2);white-space:nowrap">開始月</label>
@@ -1387,11 +1395,55 @@ function migrateFlags(v) {
   return v;
 }
 function isActionVisit(v) { return !!v?.flags?.action; }
+function kindLabel(v) { return isActionVisit(v) ? '要対応' : '情報共有'; }
+// 要対応でなければ情報共有（どちらか一方に必ず決まる）
+function normalizeKind(v) {
+  if (!v) return v;
+  v.flags = v.flags || {};
+  v.flags.action = !!v.flags.action;
+  v.flags.share = !v.flags.action;
+  return v;
+}
+
+// ── 2026/12/04 区分見直し（1回だけ実行） ──
+// 2026/12/03までの記録は、下の29件だけ要対応、それ以外は情報共有にする
+const KIND_FIX_ID = 'kindFix20261204';
+const KIND_FIX_UNTIL = '2026-12-03';
+const KIND_FIX_ACTION = [
+  ['2026-05-13', '大道中央病院'], ['2026-05-14', '大名'], ['2026-05-15', '大道中央病院'],
+  ['2026-05-21', 'サマリア人病院'], ['2026-06-04', '東雲の丘'], ['2026-06-05', 'にしばる'],
+  ['2026-06-18', '東雲の丘'], ['2026-06-30', '沖縄協同病院'], ['2026-07-02', '潮平病院'],
+  ['2026-07-03', '浦添総合病院'], ['2026-07-15', '御幸病院'], ['2026-07-15', '白浜の里'],
+  ['2026-07-28', '潮平病院'], ['2026-09-04', '庄の原苑'], ['2026-09-09', '熊本泌尿器科病院'],
+  ['2026-09-11', '小中病院'], ['2026-09-16', 'みのり園'], ['2026-09-29', '介護老人保健施設 うぶすな'],
+  ['2026-10-06', '中部徳洲会病院'], ['2026-10-08', '善仁会病院'], ['2026-10-28', '大名'],
+  ['2026-10-29', '嬉野の園'], ['2026-11-05', '久留米リハビリテーション病院'], ['2026-11-18', 'サポートセンター本城'],
+  ['2026-11-26', '青雲荘'], ['2026-11-27', '高喜苑'], ['2026-11-30', '二瀬病院'],
+  ['2026-11-30', '北九州古賀病院'], ['2026-12-03', '大名'],
+];
+function applyKindFix(v) {
+  const dk = getDateKey(v);
+  if (!dk || dk > KIND_FIX_UNTIL) return v;
+  const fac = normalizeFacility(v.facility || '');
+  const hit = KIND_FIX_ACTION.some(([d, f]) => d === dk && normalizeFacility(f) === fac);
+  v.flags = v.flags || {};
+  v.flags.action = hit;
+  return normalizeKind(v);
+}
 
 let visits = JSON.parse(localStorage.getItem('visits') || '[]');
 let importedVisits = JSON.parse(localStorage.getItem('importedVisits') || '[]');
 visits.forEach(migrateFlags);
 importedVisits.forEach(migrateFlags);
+if (!localStorage.getItem(KIND_FIX_ID)) {
+  visits.forEach(applyKindFix);
+  importedVisits.forEach(applyKindFix);
+  localStorage.setItem(KIND_FIX_ID, new Date().toISOString());
+}
+visits.forEach(normalizeKind);
+importedVisits.forEach(normalizeKind);
+localStorage.setItem('visits', JSON.stringify(visits));
+localStorage.setItem('importedVisits', JSON.stringify(importedVisits));
 let summaryScope = 'mine';
 function scopedVisits() { return summaryScope === 'all' ? visits.concat(importedVisits) : visits; }
 let facilities = JSON.parse(localStorage.getItem('facilities') || '[]');
@@ -1471,7 +1523,7 @@ function renderProgressScreen() {
     thisMonthEl.innerHTML = `
       <div style="background:var(--surface);border:1px solid var(--border);border-left:3px solid ${reached?'var(--active)':'var(--accent2)'};border-radius:2px;padding:16px">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px">
-          <div style="font-size:13px;color:var(--text2)">つなぎ件数</div>
+          <div style="font-size:13px;color:var(--text2)">要対応件数</div>
           <div style="font-size:28px;font-weight:500;font-family:DM Mono,monospace;color:${reached?'var(--active)':'var(--text)'}">
             ${count}<span style="font-size:14px;color:var(--text3);margin-left:4px">/${target}件</span>
           </div>
@@ -1598,8 +1650,8 @@ function getGoalMonths(goal) {
 }
 
 function countTsunagiInMonth(ym) {
-  // つなぐフラグが1つ以上ついている訪問記録をカウント
-  return visits.filter(v => v.yearMonth === ym && FLAGS.some(f => v.flags?.[f.id])).length;
+  // 要対応の訪問記録をカウント
+  return visits.filter(v => v.yearMonth === ym && isActionVisit(v)).length;
 }
 
 function renderGoalCurrent() {
@@ -1668,7 +1720,7 @@ function renderGoalProgressBar() {
   el.innerHTML = `
     <div style="background:var(--surface);border:1px solid var(--border);border-left:3px solid ${reached?'var(--active)':'var(--accent2)'};border-radius:2px;padding:12px 14px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
-        <div style="font-size:11px;font-family:DM Mono,monospace;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em">${parseInt(m)}月のつなぎ進捗</div>
+        <div style="font-size:11px;font-family:DM Mono,monospace;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em">${parseInt(m)}月の要対応進捗</div>
         <div style="font-size:16px;font-weight:500;font-family:DM Mono,monospace;color:${reached?'var(--active)':'var(--text)'}">
           ${count}<span style="font-size:11px;color:var(--text3);margin-left:2px">/${target}件</span>
         </div>
@@ -1984,9 +2036,8 @@ function renderList() {
 
   el.innerHTML = entries.map(([facility, vlist]) => {
     const cards = vlist.map(v => {
-      const activeFlags = FLAGS.filter(f => v.flags?.[f.id]);
-      const flagBadges = activeFlags.length > 0
-        ? `<span style="background:var(--active);color:white;font-size:10px;padding:2px 7px;border-radius:2px;font-weight:500;font-family:DM Mono,monospace">${activeFlags.length === 1 ? activeFlags[0].label : activeFlags.length + '件'}</span>`
+      const flagBadges = isActionVisit(v)
+        ? `<span style="background:#a3352d;color:white;font-size:10px;padding:2px 7px;border-radius:2px;font-weight:500;font-family:DM Mono,monospace">要対応</span>`
         : '';
       // datetime "12/3 14:30" → "2026.12.03" + (火)
       const dateKey = getDateKey(v);
@@ -2248,19 +2299,24 @@ function deleteVisit(id) {
 }
 
 function renderFlags() {
-  const el = document.getElementById('flag-list');
-  el.innerHTML = FLAGS.map(f => `
-    <div class="flag-chip ${currentForm.flags[f.id] ? 'active' : ''}" onclick="toggleFlag('${f.id}')">
+  const on = !!currentForm.flags.action;
+  document.getElementById('flag-list').innerHTML = `
+    <div class="flag-chip req ${on ? 'active' : ''}" onclick="toggleFlag('action')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-      ${f.label}
-    </div>`).join('');
+      ${on ? '要対応（もう一度押すと解除）' : '要対応にする'}
+    </div>`;
+  const memo = document.getElementById('f-flag-memo');
+  document.getElementById('flag-memo-wrap').style.display = (on || (memo && memo.value.trim())) ? 'block' : 'none';
+  const kind = document.getElementById('send-kind');
+  if (kind) {
+    kind.textContent = on ? '【要対応】' : '【情報共有】';
+    kind.style.color = on ? '#a3352d' : 'var(--active)';
+  }
 }
 
 function toggleFlag(id) {
-  const next = !currentForm.flags[id];
-  // 要対応と情報共有はどちらか一方だけ
-  FLAGS.forEach(f => { currentForm.flags[f.id] = false; });
-  currentForm.flags[id] = next;
+  currentForm.flags.action = !currentForm.flags.action;
+  currentForm.flags.share = !currentForm.flags.action;
   renderFlags();
   scheduleDraftSave();
 }
@@ -2371,7 +2427,7 @@ function openFlagDetail(flagId) {
   const flag = FLAGS.find(f => f.id === flagId);
   if (!flag) return;
   const matched = scopedVisits()
-    .filter(v => v.flags?.[flagId])
+    .filter(v => flagId === 'action' ? isActionVisit(v) : !isActionVisit(v))
     .sort((a, b) => (b.dateKey || '').localeCompare(a.dateKey || ''));
 
   document.getElementById('flag-detail-title').textContent = `${flag.label}（${matched.length}件）`;
@@ -2468,6 +2524,7 @@ function saveVisit() {
     dateKey,
     exported: false,
   };
+  normalizeKind(visit);
 
   if (editingVisitId) {
     const idx = visits.findIndex(v => v.id === editingVisitId);
@@ -2513,9 +2570,8 @@ function showPrevVisit() {
         }).join('')
       }</div>`
     : '';
-  const flagLabels = FLAGS.filter(f => prev.flags?.[f.id]).map(f => f.label).join('・');
-  const flagBadge = flagLabels
-    ? `<span style="background:var(--active);color:white;font-size:10px;padding:2px 7px;border-radius:2px;font-weight:500;margin-left:6px">${flagLabels}</span>`
+  const flagBadge = isActionVisit(prev)
+    ? `<span style="background:#a3352d;color:white;font-size:10px;padding:2px 7px;border-radius:2px;font-weight:500;margin-left:6px">要対応</span>`
     : '';
 
   // 日付を統一フォーマットに
@@ -2623,6 +2679,7 @@ function saveAndExport() {
     dateKey,
     exported: false,
   };
+  normalizeKind(visit);
 
   if (editingVisitId) {
     const idx = visits.findIndex(v => v.id === editingVisitId);
@@ -2674,7 +2731,7 @@ function exportVisit() {
   ].filter(l => l !== '').join('\n');
 
   const subjectPrefix = currentForm?.flags?.action ? '【要対応】' : '【情報共有】';
-  const subject = encodeURIComponent(`${subjectPrefix}訪問報告 ${facility} ${dateStr}`);
+  const subject = encodeURIComponent(`${subjectPrefix}${facility}`);
   const bodyEncoded = encodeURIComponent(body);
   window.location.href = `mailto:${getPbEmailTo()}?subject=${subject}&body=${bodyEncoded}`;
 }
@@ -2696,16 +2753,16 @@ function openDetail(id) {
     </div>`;
   }).join('');
 
-  const activeFlags = FLAGS.filter(f => v.flags?.[f.id]);
-  const flagsHtml = activeFlags.length > 0 || v.flagMemo ? `
-    <div class="detail-block" style="background:rgba(61,107,82,0.05)">
-      <div class="detail-block-label" style="color:var(--active)">つなぐ（共有事項）</div>
-      ${activeFlags.length > 0 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:${v.flagMemo?'12px':'0'}">
-        ${activeFlags.map(f => `<span style="background:var(--active);color:white;font-size:13px;padding:5px 12px;border-radius:2px;font-weight:500">${f.label}</span>`).join('')}
-      </div>` : ''}
+  const isAct = isActionVisit(v);
+  const flagsHtml = `
+    <div class="detail-block" style="background:${isAct ? 'rgba(163,58,45,0.05)' : 'rgba(61,107,82,0.05)'}">
+      <div class="detail-block-label" style="color:${isAct ? '#8a2c20' : 'var(--active)'}">PBへのお願い</div>
+      <div style="margin-bottom:${v.flagMemo?'12px':'0'}">
+        <span style="background:${isAct ? '#a3352d' : 'var(--active)'};color:white;font-size:13px;padding:5px 12px;border-radius:2px;font-weight:500">${kindLabel(v)}</span>
+      </div>
       ${v.flagMemo ? `<div style="font-size:14px;color:var(--text);line-height:1.6">${v.flagMemo}</div>` : ''}
     </div>
-  ` : '';
+  `;
 
   const renewalHtml = (v.renewalPlan || v.remarks) ? `
     <div class="detail-block" style="background:rgba(163,58,45,0.05)">
@@ -2741,7 +2798,7 @@ function openDetail(id) {
     ${renewalHtml}
 
     <div class="detail-block">
-      <div class="detail-block-label">確認項目</div>
+      <div class="detail-block-label">情報共有</div>
       ${itemsHtml}
     </div>
 
@@ -2911,7 +2968,7 @@ function exportExcel(rows, filename) {
 
   // ヘッダー：固定列 + 各ITEMSごとに○列・メモ列 + 末尾メモ
   const headers = [
-    '日付', '施設', '担当者', '訪問理由', '更新計画', '備考', 'つなぐ', '共有メモ',
+    '日付', '施設', '担当者', '訪問理由', '更新計画', '備考', '区分', 'PBへのお願い',
     ...ITEMS.flatMap(i => [i.label, `${i.label}_メモ`]),
     'メモ'
   ];
@@ -2925,14 +2982,14 @@ function exportExcel(rows, filename) {
         dateStr = `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
       }
     }
-    const flagLabels = FLAGS.filter(f => v.flags?.[f.id]).map(f => f.label).join('／');
+    const flagLabels = kindLabel(v);
     const itemCols = ITEMS.flatMap(i => {
       const state = v.items?.[i.id];
       return [state?.checked ? '○' : '', state?.note || ''];
     });
     return {
       row: [dateStr, v.facility || '', v.contact || '', v.mainWork || '', v.renewalPlan || '', v.remarks || '', flagLabels, v.flagMemo || '', ...itemCols, v.memo || ''],
-      _hasFlag: flagLabels !== '',
+      _hasFlag: isActionVisit(v),
     };
   });
 
@@ -3009,8 +3066,8 @@ function exportExcel(rows, filename) {
     { wch: 16 }, // 訪問理由
     { wch: 10 }, // 更新計画
     { wch: 28 }, // 備考
-    { wch: 18 }, // つなぐ
-    { wch: 28 }, // 共有メモ
+    { wch: 10 }, // 区分
+    { wch: 28 }, // PBへのお願い
   ];
   ITEMS.forEach(() => {
     cols.push({ wch: 8 });  // ○列は狭く
@@ -3025,13 +3082,16 @@ function exportExcel(rows, filename) {
 
   const wb = XLSX.utils.book_new();
 
-  // 集計シートを先に追加
+  // 要対応一覧（提出用）を先頭に
+  XLSX.utils.book_append_sheet(wb, buildKindListSheet(rows, headerStyle, borderAll), '要対応一覧');
+
+  // 集計シート
   const summaryWs = buildSummarySheet(rows, headerStyle, cellStyle, borderAll);
   if (summaryWs) {
     XLSX.utils.book_append_sheet(wb, summaryWs, '概要');
   }
 
-  XLSX.utils.book_append_sheet(wb, buildTsunagiSheet(rows, headerStyle, borderAll), 'つなぐ');
+  XLSX.utils.book_append_sheet(wb, buildTsunagiSheet(rows, headerStyle, borderAll), 'PBへのお願い');
   const [collectWs, facWs] = buildCollectSheets(rows, headerStyle, borderAll);
   XLSX.utils.book_append_sheet(wb, collectWs, '項目順');
   XLSX.utils.book_append_sheet(wb, facWs, '施設別');
@@ -3044,17 +3104,65 @@ function exportExcel(rows, filename) {
   XLSX.writeFile(wb, filename);
 }
 
-// つなぐ（PBへのお願い一覧＋対応状況・PBコメント欄）
+// 本文の「内容」：PBへのお願い → 項目メモ → メモ → 備考 の順で最初にあるもの
+function visitContent(v) {
+  if ((v.flagMemo || '').trim()) return v.flagMemo.trim();
+  const parts = ITEMS.filter(i => (v.items?.[i.id]?.note || '').trim()).map(i => `【${i.label}】${v.items[i.id].note.trim()}`);
+  if (parts.length) return parts.join('\n');
+  if ((v.memo || '').trim()) return v.memo.trim();
+  if ((v.remarks || '').trim()) return v.remarks.trim();
+  return '（メモなし）';
+}
+
+// 要対応一覧（全件を 要対応／情報共有 で1行ずつ）
+function buildKindListSheet(rows, headerStyle, borderAll) {
+  const list = rows.slice().sort((a, b) => {
+    const k = (isActionVisit(b) ? 1 : 0) - (isActionVisit(a) ? 1 : 0);
+    return k || (getDateKey(b) || '').localeCompare(getDateKey(a) || '');
+  });
+  const aoa = [['区分', '日付', '施設', '記録者', '先方担当者', '項目', '内容']];
+  list.forEach(v => {
+    const items = ITEMS.filter(i => v.items?.[i.id]?.checked).map(i => i.label).join('・');
+    aoa.push([kindLabel(v), (getDateKey(v) || '').replace(/-/g, '/'), v.facility || '',
+      v.reporter || '未記録', v.contact || '未記録', items || v.mainWork || '（記載なし）', visitContent(v)]);
+  });
+  const nAct = list.filter(isActionVisit).length;
+  const cnt = [['区分', '件数'], ['要対応', nAct], ['情報共有', list.length - nAct], ['合計', list.length]];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  XLSX.utils.sheet_add_aoa(ws, cnt, { origin: 'I1' });
+  XLSX.utils.sheet_add_aoa(ws, [['※要対応：営業への具体的な依頼（見積・連絡・同行・質問）があるもの。それ以外は情報共有。']], { origin: 'I6' });
+  const fillAct = { fgColor: { rgb: 'FCE4D6' } }, fillShare = { fgColor: { rgb: 'DDEBF7' } };
+  for (let R = 0; R < aoa.length; R++) {
+    for (let C = 0; C < 7; C++) {
+      const addr = XLSX.utils.encode_cell({ r: R, c: C });
+      if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+      if (R === 0) { ws[addr].s = headerStyle; continue; }
+      const st = { alignment: { vertical: 'top', wrapText: C >= 2 }, border: borderAll };
+      if (C === 0) st.fill = aoa[R][0] === '要対応' ? fillAct : fillShare;
+      ws[addr].s = st;
+    }
+  }
+  for (let R = 0; R < cnt.length; R++) for (let C = 8; C < 10; C++) {
+    const addr = XLSX.utils.encode_cell({ r: R, c: C });
+    ws[addr].s = R === 0 ? headerStyle : { border: borderAll, font: { bold: R === cnt.length - 1 }, alignment: { horizontal: C === 9 ? 'center' : 'left' } };
+  }
+  ws['I6'].s = { font: { sz: 9, color: { rgb: '666666' } } };
+  ws['!cols'] = [{ wch: 10 }, { wch: 11 }, { wch: 20 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 60 }, { wch: 3 }, { wch: 10 }, { wch: 8 }];
+  ws['!autofilter'] = { ref: `A1:G${aoa.length}` };
+  return ws;
+}
+
+// PBへのお願い（要対応の一覧＋対応状況・PBコメント欄）
 function buildTsunagiSheet(rows, headerStyle, borderAll) {
   const ST = { sent: 'つなぎ済', inprogress: '営業対応中', proposed: '提案済み', contracted: '成約', lost: '見送り' };
   const list = rows
-    .filter(v => FLAGS.some(f => v.flags?.[f.id]) || v.flagMemo)
+    .filter(isActionVisit)
     .sort((a, b) => (getDateKey(b) || '').localeCompare(getDateKey(a) || ''));
   const aoa = [['日付', '施設', '記録者', 'お願い', '内容', '対応状況', 'PBコメント']];
   list.forEach(v => aoa.push([
     (getDateKey(v) || '').replace(/-/g, '/'), v.facility || '', v.reporter || '',
-    FLAGS.filter(f => v.flags?.[f.id]).map(f => f.label).join('・'),
-    v.flagMemo || '', ST[v.dealStatus] || '', v.salesFeedback || ''
+    kindLabel(v),
+    visitContent(v), ST[v.dealStatus] || '', v.salesFeedback || ''
   ]));
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   const pbHead = { ...headerStyle, fill: { fgColor: { rgb: 'C89A3D' } } };
@@ -3165,7 +3273,7 @@ function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
     itemCountByMonth[ym] = {};
     flagCountByMonth[ym] = {};
     ITEMS.forEach(i => itemCountByMonth[ym][i.id] = 0);
-    FLAGS.forEach(f => flagCountByMonth[ym][f.id] = 0);
+    flagCountByMonth[ym] = { action: 0, share: 0 };
     renewCountByMonth[ym] = { 'あり': 0, 'なし': 0, '不明': 0, '未選択': 0 };
   });
 
@@ -3176,9 +3284,7 @@ function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
     ITEMS.forEach(i => {
       if (v.items?.[i.id]?.checked) itemCountByMonth[ym][i.id]++;
     });
-    FLAGS.forEach(f => {
-      if (v.flags?.[f.id]) flagCountByMonth[ym][f.id]++;
-    });
+    flagCountByMonth[ym][isActionVisit(v) ? 'action' : 'share']++;
     const rp = ['あり', 'なし', '不明'].includes(v.renewalPlan) ? v.renewalPlan : '未選択';
     renewCountByMonth[ym][rp]++;
   });
@@ -3204,7 +3310,7 @@ function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
   aoa.push([]);
 
   // セクション2：あつめる項目
-  aoa.push(['【月別 あつめる項目(件数)】']);
+  aoa.push(['【月別 情報共有項目(件数)】']);
   aoa.push(['', ...monthLabels, '合計']);
   ITEMS.forEach(i => {
     const counts = months.map(ym => itemCountByMonth[ym][i.id]);
@@ -3213,13 +3319,13 @@ function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
   });
   aoa.push([]);
 
-  // セクション3：つなぐ
-  aoa.push(['【月別 つなぐ(件数)】']);
+  // セクション3：PBへのお願い（要対応＋情報共有＝訪問件数）
+  aoa.push(['【月別 PBへのお願い(件数)】']);
   aoa.push(['', ...monthLabels, '合計']);
-  FLAGS.forEach(f => {
-    const counts = months.map(ym => flagCountByMonth[ym][f.id]);
+  [['action', '要対応'], ['share', '情報共有']].forEach(([k, label]) => {
+    const counts = months.map(ym => flagCountByMonth[ym][k]);
     const total = counts.reduce((a, b) => a + b, 0);
-    aoa.push([f.label, ...counts, total]);
+    aoa.push([label, ...counts, total]);
   });
   aoa.push([]);
 
@@ -3412,6 +3518,8 @@ function importJSONFiles(files) {
           if (ownIds.has(v.id) || impIds.has(v.id)) { dup++; return; }
           v.imported = true;
           migrateFlags(v);
+          applyKindFix(v);
+          normalizeKind(v);
           importedVisits.push(v);
           impIds.add(v.id);
           added++;
@@ -3540,8 +3648,7 @@ function exportDailyEmail() {
   if (actionVisits.length > 0) {
     summaryBlock += '\n▼ 要対応\n';
     summaryBlock += actionVisits.map(v => {
-      const flagLabels = FLAGS.filter(f => v.flags?.[f.id]).map(f => f.label).join('・');
-      return `★ ${v.facility}　→ ${flagLabels}`;
+      return `★ ${v.facility}`;
     }).join('\n');
   }
   if (infoVisits.length > 0) {
@@ -3551,37 +3658,19 @@ function exportDailyEmail() {
 
   // 件名にフラグ状況を反映
   const subjectPrefix = actionVisits.length > 0 ? '【要対応】' : '【情報共有】';
-  const subject = encodeURIComponent(`${subjectPrefix}訪問報告まとめ ${dateLabel}（${dailyVisits.length}施設）`);
+  const subject = encodeURIComponent(`${subjectPrefix}まとめ（${dailyVisits.length}施設）`);
 
   // 各施設の詳細ブロック
-  const blocks = dailyVisits.map((v, idx) => {
-    const checkedLines = ITEMS
-      .filter(i => v.items?.[i.id]?.checked)
-      .map(i => {
-        const note = v.items[i.id]?.note;
-        return note ? `・${i.label}：${note}` : `・${i.label}`;
-      }).join('\n');
-    const activeFlags = FLAGS.filter(f => v.flags?.[f.id]).map(f => f.label).join('・');
-    const hasAction = isActionVisit(v);
-    const dateOnly = (v.datetime || '').split(' ')[0];
-    return [
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `【${idx + 1}】${hasAction ? '★ ' : ''}${v.facility}${v.pref ? '（' + v.pref + '）' : ''}　${dateOnly}`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      v.reporter ? `訪問：${v.reporter}` : '',
-      v.contact ? `先方：${v.contact}` : '',
-      `作業：${v.mainWork || '—'}`,
-      v.renewalPlan ? `● 更新計画：${v.renewalPlan}` : '',
-      v.remarks ? `備考：${v.remarks}` : '',
-      (activeFlags || v.flagMemo) ? `\n★ PBへのお願い${activeFlags ? '【' + activeFlags + '】' : ''}${v.flagMemo ? '\n' + v.flagMemo : ''}` : '',
-      checkedLines ? `\n▼ 施設情報\n${checkedLines}` : '',
-      v.memo ? `\n▼ メモ\n${v.memo}` : '',
-    ].filter(l => l !== '').join('\n');
-  }).join('\n\n');
+  const blocks = dailyVisits.map((v, idx) => [
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `【${idx + 1}】${kindLabel(v)}`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    buildVisitMailLines(v).join('\n'),
+  ].join('\n')).join('\n\n');
 
   const body = [
     `お疲れ様です。`,
-    `本日の情報共有です。`,
+    actionVisits.length > 0 ? `要対応があります。` : `情報共有です。`,
     ``,
     summaryBlock,
     ``,
@@ -3594,34 +3683,45 @@ function exportDailyEmail() {
   window.location.href = `mailto:${getPbEmailTo()}?subject=${subject}&body=${encodeURIComponent(body)}`;
 }
 
+function fmtDateSlash(v) {
+  const dk = getDateKey(v);
+  return dk ? dk.replace(/-/g, '/') : (v.datetime || '').split(' ')[0];
+}
+
+// メール本文の1施設分（●で見出しをそろえる）
+function buildVisitMailLines(v) {
+  const itemLines = ITEMS.filter(i => v.items?.[i.id]?.checked).map(i => {
+    const note = v.items[i.id]?.note;
+    return note ? `・${i.label}\n${note}` : `・${i.label}`;
+  }).join('\n\n');
+  return [
+    `●施設名：${v.facility}${v.pref ? '（' + v.pref + '）' : ''}`,
+    `●訪問日：${fmtDateSlash(v)}`,
+    v.reporter ? `●訪問者：${v.reporter}` : '',
+    v.contact ? `●先方担当者：${v.contact}` : '',
+    v.mainWork ? `●訪問理由：${v.mainWork}` : '',
+    v.renewalPlan ? `●更新計画：${v.renewalPlan}` : '',
+    v.remarks ? `●備考：\n${v.remarks}` : '',
+    v.flagMemo ? `●PBへのお願い：\n${v.flagMemo}` : '',
+    itemLines ? `●情報共有：\n${itemLines}` : '',
+    v.memo ? `●メモ：\n${v.memo}` : '',
+  ].filter(l => l !== '');
+}
+
 function exportFromDetail(id) {
   const v = visits.find(v => v.id === id);
   if (!v) return;
-  const dateOnly = (v.datetime || '').split(' ')[0];
-  const checkedLines = ITEMS.filter(i => v.items[i.id]?.checked)
-    .map(i => {
-      const note = v.items[i.id]?.note;
-      return note ? `・${i.label}：${note}` : `・${i.label}`;
-    }).join('\n');
-  const activeFlags = FLAGS.filter(f => v.flags?.[f.id]).map(f => f.label).join('・');
+  const kind = kindLabel(v);
   const body = [
-    `お疲れ様です。訪問報告です。`,
+    `お疲れ様です。`,
+    `${kind}です。`,
     ``,
-    `${v.facility}${v.pref ? '（' + v.pref + '）' : ''}　${dateOnly}`,
-    v.reporter ? `訪問：${v.reporter}` : '',
-    v.contact ? `先方：${v.contact}` : '',
-    `作業：${v.mainWork || '—'}`,
-      v.renewalPlan ? `● 更新計画：${v.renewalPlan}` : '',
-      v.remarks ? `備考：${v.remarks}` : '',
-    (activeFlags || v.flagMemo) ? `\n★ PBへのお願い${activeFlags ? '【' + activeFlags + '】' : ''}${v.flagMemo ? '\n' + v.flagMemo : ''}` : '',
-    checkedLines ? `\n▼ 施設情報\n${checkedLines}` : '',
-    v.memo ? `\n▼ メモ\n${v.memo}` : '',
+    buildVisitMailLines(v).join('\n'),
     ``,
     `以上、ご確認お願いします。`,
-    reporterName ? reporterName : '',
-  ].filter(l => l !== '').join('\n');
-  const subjectPrefix = isActionVisit(v) ? '【要対応】' : '【情報共有】';
-  const subject = encodeURIComponent(`${subjectPrefix}訪問報告 ${v.facility} ${dateOnly}`);
+    ...(reporterName ? [reporterName] : []),
+  ].join('\n');
+  const subject = encodeURIComponent(`【${kind}】${v.facility}`);
   window.location.href = `mailto:${getPbEmailTo()}?subject=${subject}&body=${encodeURIComponent(body)}`;
   v.exported = true;
   localStorage.setItem('visits', JSON.stringify(visits));
@@ -3669,7 +3769,7 @@ function buildFormsUrl(v) {
   text(FORMS_Q.mainWork, v.mainWork);
   choice(FORMS_Q.renewalPlan, v.renewalPlan);
   text(FORMS_Q.remarks, v.remarks);
-  choice(FORMS_Q.flag, v.flags?.action ? '要対応' : v.flags?.share ? '情報共有' : '');
+  choice(FORMS_Q.flag, kindLabel(v));
   text(FORMS_Q.flagMemo, v.flagMemo);
   const checked = ITEMS.filter(i => v.items?.[i.id]?.checked).map(i => i.label);
   if (checked.length) parts.push(FORMS_Q.items + '=' + encodeURIComponent(JSON.stringify(JSON.stringify(checked))));
@@ -3719,15 +3819,14 @@ function renderSummary() {
   const facilityCount = {};
   const itemCount = {};
   const mainWorkCount = {};
-  const flagCount = {};
+  const flagCount = { action: 0, share: 0 };
   ITEMS.forEach(i => { itemCount[i.id] = 0; });
-  FLAGS.forEach(f => { flagCount[f.id] = 0; });
 
   monthly.forEach(v => {
     facilityCount[v.facility] = (facilityCount[v.facility] || 0) + 1;
     if (v.mainWork) mainWorkCount[v.mainWork] = (mainWorkCount[v.mainWork] || 0) + 1;
     ITEMS.forEach(i => { if (v.items[i.id]?.checked) itemCount[i.id]++; });
-    FLAGS.forEach(f => { if (v.flags?.[f.id]) flagCount[f.id]++; });
+    flagCount[isActionVisit(v) ? 'action' : 'share']++;
   });
 
   const topItems = ITEMS.slice().sort((a,b) => itemCount[b.id] - itemCount[a.id]);
@@ -3735,8 +3834,8 @@ function renderSummary() {
   const mainWorkEntries = Object.entries(mainWorkCount).sort((a,b) => b[1]-a[1]);
   const maxFac = facilityEntries[0]?.[1] || 1;
   const maxItem = itemCount[topItems[0].id] || 1;
-  const totalFlags = Object.values(flagCount).reduce((a,b)=>a+b, 0);
-  const flaggedVisits = monthly.filter(v => FLAGS.some(f => v.flags?.[f.id])).length;
+  const totalFlags = monthly.length;
+  const flaggedVisits = flagCount.action;
 
   el.innerHTML = `
     <!-- KPI -->
@@ -3754,8 +3853,8 @@ function renderSummary() {
     <!-- つなぐ（共有事項）統計 -->
     ${totalFlags > 0 ? `<div style="background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--active);border-radius:2px;padding:16px;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-        <div style="font-family:DM Mono,monospace;font-size:10px;letter-spacing:0.1em;color:var(--text3);text-transform:uppercase">つなぐ（共有事項）</div>
-        <div style="font-family:DM Mono,monospace;font-size:11px;color:var(--active);font-weight:500">${flaggedVisits}件 / ${monthly.length}件</div>
+        <div style="font-family:DM Mono,monospace;font-size:10px;letter-spacing:0.1em;color:var(--text3);text-transform:uppercase">PBへのお願い</div>
+        <div style="font-family:DM Mono,monospace;font-size:11px;color:var(--active);font-weight:500">要対応 ${flaggedVisits}件 / ${monthly.length}件</div>
       </div>
       ${FLAGS.map(f => {
         const count = flagCount[f.id];
