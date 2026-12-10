@@ -449,6 +449,13 @@
     border-radius: 2px; color: var(--text2); cursor: pointer;
     transition: background 0.12s, border-color 0.12s, color 0.12s;
   }
+  .ftype-btn {
+    flex: 1; text-align: center; padding: 12px 0;
+    font-size: 15px; font-family: 'DM Sans', sans-serif;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 2px; color: var(--text2); cursor: pointer;
+  }
+  .ftype-btn.active { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 500; }
   .renew-btn.active {
     background: rgba(163,58,45,0.15); border: 1.5px solid #a3352d;
     color: #8a2c20; font-weight: 500;
@@ -902,6 +909,21 @@
       <div id="prev-visit" style="display:none;margin-top:10px"></div>
     </div>
 
+    <!-- 施設の種類（医療／福祉） -->
+    <div class="field">
+      <div class="field-label">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><line x1="12" y1="9" x2="12" y2="15"/><line x1="9" y1="12" x2="15" y2="12"/>
+        </svg>
+        施設の種類
+      </div>
+      <input type="hidden" id="f-ftype" value="">
+      <div style="display:flex;gap:8px">
+        <button type="button" class="ftype-btn" data-val="医療" onclick="selectFacilityType('医療')">医療</button>
+        <button type="button" class="ftype-btn" data-val="福祉" onclick="selectFacilityType('福祉')">福祉</button>
+      </div>
+    </div>
+
     <!-- 今日の仮説・提案 -->
     <div class="field">
       <div class="field-label">
@@ -1165,11 +1187,11 @@
     <div class="field">
       <div class="field-label">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:14px;height:14px"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        進捗の取り込み（会議用）
+        Excelの取り込み（進捗・県・種別・項目）
       </div>
-      <div style="font-size:12px;color:var(--text3);line-height:1.6;margin-bottom:10px">出力したExcelの「要対応一覧」で、黄色の列（対応状況・PBコメント）を書き込んで保存 → ここで取り込むと、各記録のステータスに反映されます。</div>
+      <div style="font-size:12px;color:var(--text3);line-height:1.6;margin-bottom:10px">出力したExcelの「要対応一覧」で、対応状況・金額・PBコメント・県・種別・項目を書き直して保存 → ここで取り込むと、各記録に反映されます。項目は「ベッド・ラウンド」のように・でつなげて書きます。</div>
       <input type="file" id="import-progress-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none" onchange="importProgressExcel(this.files)">
-      <button onclick="document.getElementById('import-progress-file').click()" style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:2px;padding:12px;color:var(--text);font-family:DM Sans,sans-serif;font-size:14px;font-weight:500;cursor:pointer">進捗Excelを取り込む</button>
+      <button onclick="document.getElementById('import-progress-file').click()" style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:2px;padding:12px;color:var(--text);font-family:DM Sans,sans-serif;font-size:14px;font-weight:500;cursor:pointer">Excelを取り込む</button>
     </div>
 
     <!-- 支店データ集約 -->
@@ -1865,6 +1887,7 @@ function onFacilityInput() {
   const q = input.value.trim();
 
   showPrevVisit();
+  autoFillFacilityType();
 
   if (!q) { box.style.display = 'none'; return; }
 
@@ -1889,6 +1912,7 @@ function selectFacility(name) {
   document.getElementById('f-facility').value = name;
   document.getElementById('facility-suggest').style.display = 'none';
   showPrevVisit();
+  autoFillFacilityType();
 }
 
 // 過去の訪問記録から、指定フィールドの値の一覧を新しい順・重複なしで取得
@@ -2124,11 +2148,9 @@ const PREFS = ['福岡県','佐賀県','長崎県','熊本県','大分県','宮�
 function populatePrefSelect(selected) {
   const sel = document.getElementById('f-pref');
   const last = localStorage.getItem('lastPref') || '';
-  const ordered = last && PREFS.includes(last)
-    ? [last, ...PREFS.filter(p => p !== last)]
-    : PREFS;
+  // 並びは常に 福岡→佐賀→長崎→熊本→大分→宮崎→鹿児島→沖縄（前回の県は初期値で選ぶだけ）
   sel.innerHTML = '<option value="">県を選択</option>' +
-    ordered.map(p => `<option value="${p}">${p}</option>`).join('');
+    PREFS.map(p => `<option value="${p}">${p}</option>`).join('');
   sel.value = selected !== undefined ? (selected || '') : last;
 }
 function onPrefChange() {
@@ -2158,6 +2180,30 @@ function setRenewal(val) {
   document.getElementById('f-renewal').value = val;
   document.querySelectorAll('.renew-btn').forEach(b => b.classList.toggle('active', b.dataset.val === val));
 }
+const FACILITY_TYPES = ['医療', '福祉'];
+function setFacilityType(val) {
+  val = FACILITY_TYPES.includes(val) ? val : '';
+  document.getElementById('f-ftype').value = val;
+  document.querySelectorAll('.ftype-btn').forEach(b => b.classList.toggle('active', b.dataset.val === val));
+}
+function selectFacilityType(val) {
+  setFacilityType(document.getElementById('f-ftype').value === val ? '' : val);
+  scheduleDraftSave();
+}
+// 同じ施設の過去の記録から、施設の種類を探す（新しい記録を優先）
+function lastFacilityType(name) {
+  const n = normalizeFacility(name || '');
+  if (!n) return '';
+  const hit = visits.concat(importedVisits || [])
+    .filter(v => v.facilityType && normalizeFacility(v.facility || '') === n)
+    .sort((a, b) => (b.dateKey || '').localeCompare(a.dateKey || ''))[0];
+  return hit ? hit.facilityType : '';
+}
+function autoFillFacilityType() {
+  if (document.getElementById('f-ftype').value) return;
+  const t = lastFacilityType(document.getElementById('f-facility').value.trim());
+  if (t) setFacilityType(t);
+}
 function selectRenewal(val) {
   setRenewal(document.getElementById('f-renewal').value === val ? '' : val);
 }
@@ -2172,6 +2218,7 @@ function saveDraft() {
     memo: document.getElementById('f-memo').value,
     flagMemo: document.getElementById('f-flag-memo').value,
     renewalPlan: document.getElementById('f-renewal').value,
+    facilityType: document.getElementById('f-ftype').value,
     remarks: document.getElementById('f-remarks').value,
     hypothesis: document.getElementById('f-hypothesis').value,
     items: currentForm.items,
@@ -2206,6 +2253,7 @@ function restoreDraft() {
     document.getElementById('f-memo').value = d.memo || '';
     document.getElementById('f-flag-memo').value = d.flagMemo || '';
     setRenewal(d.renewalPlan || '');
+    setFacilityType(d.facilityType || '');
     document.getElementById('f-remarks').value = d.remarks || '';
     document.getElementById('f-hypothesis').value = d.hypothesis || '';
     setMemoVisible(!!(d.memo || '').trim());
@@ -2238,6 +2286,7 @@ function openNewVisit() {
   document.getElementById('f-memo').value = '';
   document.getElementById('f-flag-memo').value = '';
   setRenewal('');
+  setFacilityType('');
   document.getElementById('f-remarks').value = '';
   document.getElementById('f-hypothesis').value = '';
   document.getElementById('prev-visit').style.display = 'none';
@@ -2274,6 +2323,7 @@ function openEditVisit(id) {
   document.getElementById('f-memo').value = v.memo || '';
   document.getElementById('f-flag-memo').value = v.flagMemo || '';
   setRenewal(v.renewalPlan || '');
+  setFacilityType(v.facilityType || '');
   document.getElementById('f-remarks').value = v.remarks || '';
   document.getElementById('f-hypothesis').value = v.hypothesis || '';
   setMemoVisible(!!(v.memo || '').trim());
@@ -2563,6 +2613,7 @@ function saveVisit() {
     memo: document.getElementById('f-memo').value.trim(),
     flagMemo: document.getElementById('f-flag-memo').value.trim(),
     renewalPlan: document.getElementById('f-renewal').value,
+    facilityType: document.getElementById('f-ftype').value,
     remarks: document.getElementById('f-remarks').value.trim(),
     hypothesis: document.getElementById('f-hypothesis').value.trim(),
     hypothesisResult: editingVisitId ? (visits.find(v => v.id === editingVisitId)?.hypothesisResult ?? null) : null,
@@ -2718,6 +2769,7 @@ function saveAndExport() {
     memo: document.getElementById('f-memo').value.trim(),
     flagMemo: document.getElementById('f-flag-memo').value.trim(),
     renewalPlan: document.getElementById('f-renewal').value,
+    facilityType: document.getElementById('f-ftype').value,
     remarks: document.getElementById('f-remarks').value.trim(),
     hypothesis: document.getElementById('f-hypothesis').value.trim(),
     hypothesisResult: editingVisitId ? (visits.find(v => v.id === editingVisitId)?.hypothesisResult ?? null) : null,
@@ -2837,7 +2889,7 @@ function openDetail(id) {
     <div class="detail-hero">
       <div class="detail-facility">${v.facility || '（施設名未入力）'}</div>
       <div class="detail-meta">
-        ${v.pref ? v.pref + '<br>' : ''}${dateLabel}
+        ${[v.pref, v.facilityType].filter(Boolean).length ? [v.pref, v.facilityType].filter(Boolean).join('・') + '<br>' : ''}${dateLabel}
         ${v.contact ? '<br>' + v.contact : ''}
         ${v.mainWork ? '<br>' + v.mainWork : ''}
       </div>
@@ -3008,7 +3060,7 @@ function exportExcel(rows, filename) {
 
   // ヘッダー：固定列 + 各ITEMSごとに○列・メモ列 + 末尾メモ
   const headers = [
-    '日付', '施設', '県', '担当者', '訪問理由', '更新計画', '備考', '区分', 'PBへのお願い',
+    '日付', '施設', '県', '種別', '担当者', '訪問理由', '更新計画', '備考', '区分', 'PBへのお願い',
     ...ITEMS.flatMap(i => [i.label, `${i.label}_メモ`]),
     'メモ'
   ];
@@ -3028,7 +3080,7 @@ function exportExcel(rows, filename) {
       return [state?.checked ? '○' : '', state?.note || ''];
     });
     return {
-      row: [dateStr, v.facility || '', v.pref || '', v.contact || '', v.mainWork || '', v.renewalPlan || '', v.remarks || '', flagLabels, v.flagMemo || '', ...itemCols, v.memo || ''],
+      row: [dateStr, v.facility || '', v.pref || '', v.facilityType || '', v.contact || '', v.mainWork || '', v.renewalPlan || '', v.remarks || '', flagLabels, v.flagMemo || '', ...itemCols, v.memo || ''],
       _hasFlag: isActionVisit(v),
     };
   });
@@ -3228,7 +3280,7 @@ function buildKindListSheet(rows, headerStyle, borderAll) {
     const k = (isActionVisit(b) ? 1 : 0) - (isActionVisit(a) ? 1 : 0);
     return k || (getDateKey(b) || '').localeCompare(getDateKey(a) || '');
   });
-  const aoa = [['区分', '日付', '県', '施設', '記録者', '先方担当者', '項目', '内容', '対応状況', '経過日数', '見積金額（千円）', '受注金額（千円）', 'PBコメント', 'ID']];
+  const aoa = [['区分', '日付', '県', '種別', '施設', '記録者', '先方担当者', '項目', '内容', '対応状況', '経過日数', '見積金額（千円）', '受注金額（千円）', 'PBコメント', 'ID']];
   const stale = [];
   list.forEach(v => {
     const items = ITEMS.filter(i => v.items?.[i.id]?.checked).map(i => i.label).join('・');
@@ -3236,7 +3288,7 @@ function buildKindListSheet(rows, headerStyle, borderAll) {
     const status = DEAL_STATUS[v.dealStatus] || '';
     const days = act ? daysSince(getDateKey(v)) : '';
     stale.push(act && !isDealDone(v) && days !== '' && days > STALE_DAYS);
-    aoa.push([kindLabel(v), (getDateKey(v) || '').replace(/-/g, '/'), v.pref || '', v.facility || '',
+    aoa.push([kindLabel(v), (getDateKey(v) || '').replace(/-/g, '/'), v.pref || '', v.facilityType || '', v.facility || '',
       v.reporter || '未記録', v.contact || '未記録', items || v.mainWork || '（記載なし）', visitContent(v),
       status, days === '' ? '' : (isDealDone(v) ? '完了' : days + '日'),
       toSen(v.estimateAmount), toSen(v.orderAmount), v.salesFeedback || '', String(v.id)]);
@@ -3250,38 +3302,38 @@ function buildKindListSheet(rows, headerStyle, borderAll) {
   const cnt = [['区分', '件数・金額'], ['要対応', nAct], ['　うち未完了', nOpen], [`　うち${STALE_DAYS}日超`, nStale], ['情報共有', list.length - nAct], ['合計', list.length],
     ['見積金額 合計', toSen(sumEst) || 0], ['受注金額 合計', toSen(sumOrd) || 0], ['受注件数', nOrd]];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  XLSX.utils.sheet_add_aoa(ws, cnt, { origin: 'P1' });
+  XLSX.utils.sheet_add_aoa(ws, cnt, { origin: 'Q1' });
   const fillAct = { fgColor: { rgb: 'FCE4D6' } }, fillShare = { fgColor: { rgb: 'DDEBF7' } };
   const fillInput = { fgColor: { rgb: 'FFF6DD' } }, fillStale = { fgColor: { rgb: 'F8CBAD' } };
   const pbHead = { ...headerStyle, fill: { fgColor: { rgb: 'C89A3D' } } };
-  const INPUT_COLS = [8, 10, 11, 12], MONEY_COLS = [10, 11];
+  const INPUT_COLS = [9, 11, 12, 13], MONEY_COLS = [11, 12];
   for (let R = 0; R < aoa.length; R++) {
-    for (let C = 0; C < 14; C++) {
+    for (let C = 0; C < 15; C++) {
       const addr = XLSX.utils.encode_cell({ r: R, c: C });
       if (!ws[addr]) ws[addr] = { t: 's', v: '' };
       if (R === 0) { ws[addr].s = INPUT_COLS.includes(C) ? pbHead : headerStyle; continue; }
-      const st = { alignment: { vertical: 'top', wrapText: C >= 3 && C !== 9 && !MONEY_COLS.includes(C) }, border: borderAll };
+      const st = { alignment: { vertical: 'top', wrapText: C >= 4 && C !== 10 && !MONEY_COLS.includes(C) }, border: borderAll };
       if (C === 0) st.fill = aoa[R][0] === '要対応' ? fillAct : fillShare;
       if (INPUT_COLS.includes(C)) st.fill = fillInput;
-      if (C === 8) st.font = { bold: true };
+      if (C === 9) st.font = { bold: true };
       if (MONEY_COLS.includes(C)) { st.alignment = { vertical: 'top', horizontal: 'right' }; st.numFmt = '#,##0'; if (ws[addr].t === 'n') ws[addr].z = '#,##0'; }
-      if (C === 9) {
+      if (C === 10) {
         st.alignment = { vertical: 'top', horizontal: 'center' };
         if (stale[R - 1]) { st.fill = fillStale; st.font = { bold: true, color: { rgb: '9C0006' } }; }
       }
-      if (C === 13) st.font = { color: { rgb: '999999' }, sz: 8 };
+      if (C === 14) st.font = { color: { rgb: '999999' }, sz: 8 };
       ws[addr].s = st;
     }
   }
-  for (let R = 0; R < cnt.length; R++) for (let C = 15; C < 17; C++) {
+  for (let R = 0; R < cnt.length; R++) for (let C = 16; C < 18; C++) {
     const addr = XLSX.utils.encode_cell({ r: R, c: C });
     const money = R === 6 || R === 7;
-    ws[addr].s = R === 0 ? headerStyle : { border: borderAll, font: { bold: R === 5 || money }, alignment: { horizontal: C === 16 ? (money ? 'right' : 'center') : 'left' }, ...(money && C === 16 ? { numFmt: '#,##0"千円"' } : {}) };
-    if (money && C === 16) ws[addr].z = '#,##0"千円"';
+    ws[addr].s = R === 0 ? headerStyle : { border: borderAll, font: { bold: R === 5 || money }, alignment: { horizontal: C === 17 ? (money ? 'right' : 'center') : 'left' }, ...(money && C === 17 ? { numFmt: '#,##0"千円"' } : {}) };
+    if (money && C === 17) ws[addr].z = '#,##0"千円"';
   }
-  ws['!cols'] = [{ wch: 10 }, { wch: 11 }, { wch: 9 }, { wch: 20 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 46 },
+  ws['!cols'] = [{ wch: 10 }, { wch: 11 }, { wch: 9 }, { wch: 6 }, { wch: 20 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 46 },
     { wch: 12 }, { wch: 9 }, { wch: 13 }, { wch: 13 }, { wch: 28 }, { wch: 14, hidden: true }, { wch: 3 }, { wch: 14 }, { wch: 14 }];
-  ws['!autofilter'] = { ref: `A1:N${aoa.length}` };
+  ws['!autofilter'] = { ref: `A1:O${aoa.length}` };
   return ws;
 }
 
@@ -3302,6 +3354,9 @@ function importProgressExcel(files) {
     const head = (rowsX[0] || []).map(h => String(h).trim());
     const cId = head.indexOf('ID'), cSt = head.indexOf('対応状況'), cCm = head.indexOf('PBコメント');
     const cEst = head.findIndex(h => h.startsWith('見積金額')), cOrd = head.findIndex(h => h.startsWith('受注金額'));
+    const cPref = head.indexOf('県'), cItem = head.indexOf('項目'), cType = head.indexOf('種別');
+    const labelToItem = Object.fromEntries(ITEMS.map(i => [i.label, i.id]));
+    let prefChanged = 0, itemChanged = 0, typeChanged = 0;
     if (cId < 0 || cSt < 0) { alert('このExcelには進捗を取り込むための列がありません。\n新しいFieldNoteで出力し直したExcelを使ってください。'); return; }
     const labelToKey = Object.fromEntries(Object.entries(DEAL_STATUS).map(([k, l]) => [l, k]));
     let changed = 0, notFound = 0;
@@ -3331,10 +3386,37 @@ function importProgressExcel(files) {
         const cur = v[key] ?? null;
         if (n !== cur) { if (n === null) delete v[key]; else v[key] = n; touched = true; }
       });
+      // 県：空欄なら今のまま、8県のどれかなら置き換える
+      if (cPref >= 0) {
+        const pf = String(r[cPref] || '').trim();
+        if (PREFS.includes(pf) && v.pref !== pf) { v.pref = pf; touched = true; prefChanged++; }
+      }
+      // 種別：医療／福祉（空欄なら今のまま）
+      if (cType >= 0) {
+        const ft = String(r[cType] || '').trim();
+        if (FACILITY_TYPES.includes(ft) && v.facilityType !== ft) { v.facilityType = ft; touched = true; typeChanged++; }
+      }
+      // 項目：「ベッド・ラウンド」のように書かれた項目に合わせる（項目名が1つもなければ今のまま）
+      if (cItem >= 0) {
+        const ids = String(r[cItem] || '').split(/[・、,，\s]+/).map(t => labelToItem[t.trim()]).filter(Boolean);
+        if (ids.length) {
+          v.items = v.items || {};
+          let diff = false;
+          ITEMS.forEach(i => {
+            const want = ids.includes(i.id);
+            const cur = v.items[i.id] || { checked: false, note: '' };
+            if (!!cur.checked !== want) { cur.checked = want; diff = true; }
+            v.items[i.id] = cur;
+          });
+          if (diff) { touched = true; itemChanged++; }
+        }
+      }
       if (touched) changed++;
     });
     saveAllVisits();
-    let msg = `${changed}件の進捗を反映しました`;
+    renderList();
+    let msg = `${changed}件の記録を更新しました`;
+    if (prefChanged || itemChanged || typeChanged) msg += `\n（うち県 ${prefChanged}件、種別 ${typeChanged}件、項目 ${itemChanged}件）`;
     if (notFound) msg += `\n（FieldNoteにない記録 ${notFound}件はスキップ）`;
     if (bad.length) msg += `\n\n読めなかった項目（そのままにしています）：\n${bad.join('\n')}\n\n対応状況は▼のリストから、金額は千円単位の数字で入力してください。`;
     alert(msg);
@@ -3381,19 +3463,20 @@ function buildCollectSheets(rows, headerStyle, borderAll) {
   if (list.length > 1) ws1['!autofilter'] = { ref: ws1['!ref'] };
 
   // ② 施設別（最新の日付だけ）
-  const fac = {}, renew = {}, prefOf = {};
+  const fac = {}, renew = {}, prefOf = {}, typeOf = {};
   sorted.forEach(v => {
     const name = v.facility || '（施設名未入力）';
     if (!fac[name]) fac[name] = {};
     if (v.renewalPlan) renew[name] = v.renewalPlan;
     if (v.pref) prefOf[name] = v.pref;
+    if (v.facilityType) typeOf[name] = v.facilityType;
     ITEMS.forEach(i => { if (v.items?.[i.id]?.checked) fac[name][i.id] = getDateKey(v); });
   });
   const names = Object.keys(fac).sort((a, b) =>
     Object.keys(fac[b]).length - Object.keys(fac[a]).length || a.localeCompare(b, 'ja'));
   const md = k => { const p = (k || '').split('-'); return p.length === 3 ? `${+p[1]}/${+p[2]}` : '済'; };
-  const grid = [['施設', '県', '更新計画', '情報数', ...ITEMS.map(i => i.label)]];
-  names.forEach(n => grid.push([n, prefOf[n] || '', renew[n] || '', Object.keys(fac[n]).length, ...ITEMS.map(i => fac[n][i.id] !== undefined ? md(fac[n][i.id]) : '')]));
+  const grid = [['施設', '県', '種別', '更新計画', '情報数', ...ITEMS.map(i => i.label)]];
+  names.forEach(n => grid.push([n, prefOf[n] || '', typeOf[n] || '', renew[n] || '', Object.keys(fac[n]).length, ...ITEMS.map(i => fac[n][i.id] !== undefined ? md(fac[n][i.id]) : '')]));
   const ws2 = XLSX.utils.aoa_to_sheet(grid);
   for (let R = 0; R < grid.length; R++) {
     for (let C = 0; C < grid[0].length; C++) {
@@ -3402,16 +3485,16 @@ function buildCollectSheets(rows, headerStyle, borderAll) {
       if (R === 0) { ws2[addr].s = headerStyle; continue; }
       const center = { horizontal: 'center', vertical: 'center' };
       if (C === 0) ws2[addr].s = { font: { bold: true }, alignment: { vertical: 'center', wrapText: true }, border: borderAll };
-      else if (C === 1) ws2[addr].s = { alignment: center, border: borderAll };
-      else if (C === 2) ws2[addr].s = grid[R][C] === 'あり'
+      else if (C === 1 || C === 2) ws2[addr].s = { alignment: center, border: borderAll };
+      else if (C === 3) ws2[addr].s = grid[R][C] === 'あり'
         ? { font: { bold: true, color: { rgb: '8A2C20' } }, fill: { fgColor: { rgb: 'F5D5D0' } }, alignment: center, border: borderAll }
         : { alignment: center, border: borderAll };
-      else if (C === 3) ws2[addr].s = { alignment: center, border: borderAll };
+      else if (C === 4) ws2[addr].s = { alignment: center, border: borderAll };
       else if (grid[R][C]) ws2[addr].s = { font: { bold: true, color: { rgb: '2F5340' } }, fill: { fgColor: { rgb: 'CFE3D6' } }, alignment: center, border: borderAll };
       else ws2[addr].s = { fill: { fgColor: { rgb: 'F3F3F0' } }, alignment: center, border: borderAll };
     }
   }
-  ws2['!cols'] = [{ wch: 18 }, { wch: 9 }, { wch: 8 }, { wch: 7 }, ...ITEMS.map(() => ({ wch: 7 }))];
+  ws2['!cols'] = [{ wch: 18 }, { wch: 9 }, { wch: 6 }, { wch: 8 }, { wch: 7 }, ...ITEMS.map(() => ({ wch: 7 }))];
   ws2['!rows'] = [{ hpt: 42 }];
 
   return [ws1, ws2];
@@ -3481,13 +3564,23 @@ function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
   const prefKeys = [...PREFS, '未選択'];
   prefKeys.forEach(pf => {
     const counts = months.map(ym => rows.filter(v => v.yearMonth === ym && ((v.pref || '未選択') === pf || (pf === '未選択' && !PREFS.includes(v.pref || '')))).length);
-    const total = counts.reduce((a, b) => a + b, 0);
-    if (total > 0) aoa.push([pf, ...counts, total]);
+    aoa.push([pf, ...counts, counts.reduce((a, b) => a + b, 0)]);
   });
+  aoa.push(['合計', ...months.map(ym => visitCountByMonth[ym]), totalVisits]);
+  aoa.push([]);
+
+  // セクション1-3：医療・福祉別
+  aoa.push(['【月別 医療・福祉 訪問件数】']);
+  aoa.push(['', ...monthLabels, '合計']);
+  [...FACILITY_TYPES, '未選択'].forEach(t => {
+    const counts = months.map(ym => rows.filter(v => v.yearMonth === ym && (FACILITY_TYPES.includes(v.facilityType) ? v.facilityType : '未選択') === t).length);
+    aoa.push([t, ...counts, counts.reduce((a, b) => a + b, 0)]);
+  });
+  aoa.push(['合計', ...months.map(ym => visitCountByMonth[ym]), totalVisits]);
   aoa.push([]);
 
   // セクション2：あつめる項目
-  aoa.push(['【月別 情報共有項目(件数)】']);
+  aoa.push(['【月別 情報共有項目(のべ件数)】※1回の訪問で複数の項目を数えるため、合計は訪問件数より多くなります']);
   aoa.push(['', ...monthLabels, '合計']);
   ITEMS.forEach(i => {
     const counts = months.map(ym => itemCountByMonth[ym][i.id]);
@@ -3496,6 +3589,8 @@ function buildSummarySheet(rows, headerStyle, cellStyle, borderAll) {
   });
   const itemMonthTotals = months.map(ym => ITEMS.reduce((t, i) => t + itemCountByMonth[ym][i.id], 0));
   aoa.push(['合計', ...itemMonthTotals, itemMonthTotals.reduce((a, b) => a + b, 0)]);
+  const noItem = months.map(ym => rows.filter(v => v.yearMonth === ym && !ITEMS.some(i => v.items?.[i.id]?.checked)).length);
+  aoa.push(['その他（メモのみ）', ...noItem, noItem.reduce((a, b) => a + b, 0)]);
   aoa.push([]);
 
 
@@ -4016,6 +4111,7 @@ function renderSummary() {
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:2px;padding:16px">
         <div style="font-family:DM Mono,monospace;font-size:10px;letter-spacing:0.1em;color:var(--text3);text-transform:uppercase;margin-bottom:6px">訪問件数</div>
         <div style="font-size:32px;font-weight:500;color:var(--text);letter-spacing:-0.03em">${monthly.length}<span style="font-size:14px;color:var(--text3);margin-left:2px">件</span></div>
+        <div style="font-size:12px;color:var(--text2);margin-top:6px">医療 ${monthly.filter(v => v.facilityType === '医療').length}件　福祉 ${monthly.filter(v => v.facilityType === '福祉').length}件${monthly.some(v => !FACILITY_TYPES.includes(v.facilityType)) ? `　未選択 ${monthly.filter(v => !FACILITY_TYPES.includes(v.facilityType)).length}件` : ''}</div>
       </div>
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:2px;padding:16px">
         <div style="font-family:DM Mono,monospace;font-size:10px;letter-spacing:0.1em;color:var(--text3);text-transform:uppercase;margin-bottom:6px">施設数</div>
